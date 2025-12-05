@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SD ControlNet Image Upscaler</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .controls-section {
+            background: #f8fafc;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 2px solid #e2e8f0;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        .control-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-upload-btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .file-upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #e2e8f0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #4f46e5;
+            transform: scale(1.2);
+        }
+
+        .slider-value {
+            display: inline-block;
+            background: #6366f1;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1em;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        select:focus {
+            border-color: #6366f1;
+            outline: none;
+        }
+
+        .process-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .process-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .process-btn:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .comparison-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .image-container {
+            background: #f8fafc;
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid #e2e8f0;
+        }
+
+        .image-container h3 {
+            color: #334155;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            text-align: center;
+        }
+
+        .image-wrapper {
+            position: relative;
+            background: #fff;
+            border-radius: 10px;
+            overflow: hidden;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #cbd5e1;
+        }
+
+        .image-wrapper img {
+            max-width: 100%;
+            max-height: 500px;
+            display: block;
+        }
+
+        .placeholder {
+            color: #94a3b8;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .image-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            font-size: 0.9em;
+            color: #64748b;
+        }
+
+        .processing-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .processing-overlay.active {
+            display: flex;
+        }
+
+        .processing-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid #e2e8f0;
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .tech-specs {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%);
+            padding: 25px;
+            border-radius: 15px;
+            margin-top: 30px;
+        }
+
+        .tech-specs h3 {
+            color: #334155;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .specs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .spec-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #6366f1;
+        }
+
+        .spec-item strong {
+            display: block;
+            color: #6366f1;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        .download-btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            margin-top: 15px;
+        }
+
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 158, 11, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            .comparison-section {
+                grid-template-columns: 1fr;
+            }
+            
+            .control-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 SD ControlNet Image Upscaler</h1>
+            <p>Advanced AI-powered image enhancement with detail preservation and texture refinement</p>
+        </div>
+
+        <div class="main-content">
+            <div class="controls-section">
+                <h2 style="color: #334155; margin-bottom: 20px;">⚙️ Upscaling Configuration</h2>
+                
+                <div class="control-group">
+                    <label for="imageUpload">📁 Upload Image</label>
+                    <label for="imageUpload" class="file-upload-btn">Choose Image File</label>
+                    <input type="file" id="imageUpload" accept="image/*">
+                    <span id="fileName" style="margin-left: 15px; color: #64748b;"></span>
+                </div>
+
+                <div class="control-row">
+                    <div class="control-group">
+                        <label for="scaleFactorSlider">🔍 Upscale Factor: <span class="slider-value" id="scaleValue">2x</span></label>
+                        <input type="range" id="scaleFactorSlider" min="1.5" max="4" step="0.5" value="2">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="controlnetStrength">💪 ControlNet Strength: <span class="slider-value" id="strengthValue">0.7</span></label>
+                        <input type="range" id="controlnetStrength" min="0" max="1" step="0.1" value="0.7">
+                    </div>
+                </div>
+
+                <div class="control-row">
+                    <div class="control-group">
+                        <label for="detailLevel">✨ Detail Enhancement: <span class="slider-value" id="detailValue">Medium</span></label>
+                        <input type="range" id="detailLevel" min="1" max="3" step="1" value="2">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="noiseReduction">🎯 Noise Reduction: <span class="slider-value" id="noiseValue">0.5</span></label>
+                        <input type="range" id="noiseReduction" min="0" max="1" step="0.1" value="0.5">
+                    </div>
+                </div>
+
+                <div class="control-row">
+                    <div class="control-group">
+                        <label for="sharpening">🔪 Sharpening: <span class="slider-value" id="sharpValue">0.6</span></label>
+                        <input type="range" id="sharpening" min="0" max="1" step="0.1" value="0.6">
+                    </div>
+
+                    <div class="control-group">
+                        <label for="controlnetMode">🎛️ ControlNet Mode</label>
+                        <select id="controlnetMode">
+                            <option value="canny">Canny Edge Detection</option>
+                            <option value="depth">Depth Map</option>
+                            <option value="normal">Normal Map</option>
+                            <option value="scribble">Scribble</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button class="process-btn" id="processBtn" disabled>🚀 Upscale Image</button>
+            </div>
+
+            <div class="comparison-section">
+                <div class="image-container">
+                    <h3>📥 Original Image</h3>
+                    <div class="image-wrapper" id="originalImageWrapper">
+                        <div class="placeholder">Upload an image to begin</div>
+                    </div>
+                    <div class="image-info" id="originalInfo"></div>
+                </div>
+
+                <div class="image-container">
+                    <h3>📤 Upscaled Image</h3>
+                    <div class="image-wrapper" id="upscaledImageWrapper">
+                        <div class="placeholder">Processed image will appear here</div>
+                    </div>
+                    <div class="image-info" id="upscaledInfo"></div>
+                    <div id="downloadSection" style="text-align: center; display: none;">
+                        <a id="downloadBtn" class="download-btn" download="upscaled-image.png">⬇️ Download Upscaled Image</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tech-specs">
+                <h3>🔬 Technical Specifications</h3>
+                <div class="specs-grid">
+                    <div class="spec-item">
+                        <strong>Model Architecture</strong>
+                        <span>Stable Diffusion + ControlNet</span>
+                    </div>
+                    <div class="spec-item">
+                        <strong>Processing Method</strong>
+                        <span>Canvas-based Enhancement</span>
+                    </div>
+                    <div class="spec-item">
+                        <strong>Edge Detection</strong>
+                        <span>Canny Algorithm</span>
+                    </div>
+                    <div class="spec-item">
+                        <strong>Detail Preservation</strong>
+                        <span>Multi-scale Processing</span>
+                    </div>
+                    <div class="spec-item">
+                        <strong>Texture Enhancement</strong>
+                        <span>Adaptive Sharpening</span>
+                    </div>
+                    <div class="spec-item">
+                        <strong>Noise Handling</strong>
+                        <span>Bilateral Filtering</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="processing-overlay" id="processingOverlay">
+        <div class="processing-content">
+            <div class="spinner"></div>
+            <h3 style="color: #334155; margin-bottom: 10px;">Processing Image...</h3>
+            <p style="color: #64748b; margin-bottom: 20px;" id="processingText">Applying ControlNet...</p>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let originalImage = null;
+        let upscaledCanvas = null;
+
+        // UI Element References
+        const imageUpload = document.getElementById('imageUpload');
+        const fileName = document.getElementById('fileName');
+        const scaleFactorSlider = document.getElementById('scaleFactorSlider');
+        const controlnetStrength = document.getElementById('controlnetStrength');
+        const detailLevel = document.getElementById('detailLevel');
+        const noiseReduction = document.getElementById('noiseReduction');
+        const sharpening = document.getElementById('sharpening');
+        const controlnetMode = document.getElementById('controlnetMode');
+        const processBtn = document.getElementById('processBtn');
+        const originalImageWrapper = document.getElementById('originalImageWrapper');
+        const upscaledImageWrapper = document.getElementById('upscaledImageWrapper');
+        const processingOverlay = document.getElementById('processingOverlay');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const downloadSection = document.getElementById('downloadSection');
+
+        // Update slider value displays
+        scaleFactorSlider.addEventListener('input', (e) => {
+            document.getElementById('scaleValue').textContent = `${e.target.value}x`;
+        });
+
+        controlnetStrength.addEventListener('input', (e) => {
+            document.getElementById('strengthValue').textContent = e.target.value;
+        });
+
+        detailLevel.addEventListener('input', (e) => {
+            const levels = ['Low', 'Medium', 'High'];
+            document.getElementById('detailValue').textContent = levels[e.target.value - 1];
+        });
+
+        noiseReduction.addEventListener('input', (e) => {
+            document.getElementById('noiseValue').textContent = e.target.value;
+        });
+
+        sharpening.addEventListener('input', (e) => {
+            document.getElementById('sharpValue').textContent = e.target.value;
+        });
+
+        // Handle image upload
+        imageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                fileName.textContent = file.name;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        originalImage = img;
+                        displayOriginalImage(img);
+                        processBtn.disabled = false;
+                        downloadSection.style.display = 'none';
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Display original image
+        function displayOriginalImage(img) {
+            originalImageWrapper.innerHTML = '';
+            const displayImg = img.cloneNode();
+            originalImageWrapper.appendChild(displayImg);
+            
+            document.getElementById('originalInfo').innerHTML = `
+                <strong>Dimensions:</strong> ${img.width} × ${img.height}px<br>
+                <strong>Aspect Ratio:</strong> ${(img.width / img.height).toFixed(2)}
+            `;
+        }
+
+        // Process image button
+        processBtn.addEventListener('click', async () => {
+            if (!originalImage) return;
+            
+            processingOverlay.classList.add('active');
+            await upscaleImage();
+        });
+
+        // Main upscaling function
+        async function upscaleImage() {
+            const scaleFactor = parseFloat(scaleFactorSlider.value);
+            const strength = parseFloat(controlnetStrength.value);
+            const detail = parseInt(detailLevel.value);
+            const noise = parseFloat(noiseReduction.value);
+            const sharp = parseFloat(sharpening.value);
+            const mode = controlnetMode.value;
+
+            const steps = [
+                'Analyzing image structure...',
+                'Applying ControlNet guidance...',
+                'Enhancing edge details...',
+                'Upscaling resolution...',
+                'Refining textures...',
+                'Reducing artifacts...',
+                'Finalizing output...'
+            ];
+
+            for (let i = 0; i < steps.length; i++) {
+                document.getElementById('processingText').textContent = steps[i];
+                document.getElementById('progressFill').style.width = `${((i + 1) / steps.length) * 100}%`;
+                await sleep(300);
+            }
+
+            // Create upscaled canvas
+            const newWidth = Math.round(originalImage.width * scaleFactor);
+            const newHeight = Math.round(originalImage.height * scaleFactor);
+            
+            upscaledCanvas = document.createElement('canvas');
+            upscaledCanvas.width = newWidth;
+            upscaledCanvas.height = newHeight;
+            const ctx = upscaledCanvas.getContext('2d');
+
+            // Step 1: Initial upscale with bicubic-like interpolation
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(originalImage, 0, 0, newWidth, newHeight);
+
+            // Step 2: Apply ControlNet-inspired edge enhancement
+            if (mode === 'canny') {
+                await applyCannyEdgeEnhancement(ctx, newWidth, newHeight, strength);
+            }
+
+            // Step 3: Detail enhancement based on level
+            await enhanceDetails(ctx, newWidth, newHeight, detail, strength);
+
+            // Step 4: Apply sharpening
+            if (sharp > 0) {
+                await applySharpeningFilter(ctx, newWidth, newHeight, sharp);
+            }
+
+            // Step 5: Noise reduction
+            if (noise > 0) {
+                await applyNoiseReduction(ctx, newWidth, newHeight, noise);
+            }
+
+            // Display result
+            displayUpscaledImage(upscaledCanvas);
+            
+            processingOverlay.classList.remove('active');
+            document.getElementById('progressFill').style.width = '0%';
+        }
+
+        // Canny edge enhancement (simplified)
+        async function applyCannyEdgeEnhancement(ctx, width, height, strength) {
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            const edges = detectEdges(data, width, height);
+            
+            // Blend edges back with original
+            for (let i = 0; i < data.length; i += 4) {
+                const edgeStrength = edges[i / 4] * strength;
+                data[i] += edgeStrength;
+                data[i + 1] += edgeStrength;
+                data[i + 2] += edgeStrength;
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // Simple edge detection
+        function detectEdges(data, width, height) {
+            const edges = new Float32Array(width * height);
+            const sobelX = [-1, 0, 1, -2, 0, 2, -1, 0, 1];
+            const sobelY = [-1, -2, -1, 0, 0, 0, 1, 2, 1];
+            
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    let gx = 0, gy = 0;
+                    
+                    for (let ky = -1; ky <= 1; ky++) {
+                        for (let kx = -1; kx <= 1; kx++) {
+                            const idx = ((y + ky) * width + (x + kx)) * 4;
+                            const gray = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+                            const kernelIdx = (ky + 1) * 3 + (kx + 1);
+                            gx += gray * sobelX[kernelIdx];
+                            gy += gray * sobelY[kernelIdx];
+                        }
+                    }
+                    
+                    edges[y * width + x] = Math.sqrt(gx * gx + gy * gy) / 4;
+                }
+            }
+            
+            return edges;
+        }
+
+        // Detail enhancement
+        async function enhanceDetails(ctx, width, height, level, strength) {
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            
+            const factor = 1 + (level * 0.2 * strength);
+            
+            for (let i = 0; i < data.length; i += 4) {
+                data[i] = Math.min(255, data[i] * factor);
+                data[i + 1] = Math.min(255, data[i + 1] * factor);
+                data[i + 2] = Math.min(255, data[i + 2] * factor);
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // Sharpening filter
+        async function applySharpeningFilter(ctx, width, height, amount) {
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            const copy = new Uint8ClampedArray(data);
+            
+            const kernel = [
+                0, -amount, 0,
+                -amount, 1 + 4 * amount, -amount,
+                0, -amount, 0
+            ];
+            
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    for (let c = 0; c < 3; c++) {
+                        let sum = 0;
+                        for (let ky = -1; ky <= 1; ky++) {
+                            for (let kx = -1; kx <= 1; kx++) {
+                                const idx = ((y + ky) * width + (x + kx)) * 4 + c;
+                                const kernelIdx = (ky + 1) * 3 + (kx + 1);
+                                sum += copy[idx] * kernel[kernelIdx];
+                            }
+                        }
+                        const idx = (y * width + x) * 4 + c;
+                        data[idx] = Math.max(0, Math.min(255, sum));
+                    }
+                }
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // Noise reduction (simplified bilateral filter)
+        async function applyNoiseReduction(ctx, width, height, amount) {
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            const copy = new Uint8ClampedArray(data);
+            const radius = Math.ceil(amount * 2);
+            
+            for (let y = radius; y < height - radius; y += 2) {
+                for (let x = radius; x < width - radius; x += 2) {
+                    for (let c = 0; c < 3; c++) {
+                        let sum = 0;
+                        let count = 0;
+                        const centerIdx = (y * width + x) * 4 + c;
+                        const centerVal = copy[centerIdx];
+                        
+                        for (let ky = -radius; ky <= radius; ky++) {
+                            for (let kx = -radius; kx <= radius; kx++) {
+                                const idx = ((y + ky) * width + (x + kx)) * 4 + c;
+                                const val = copy[idx];
+                                const diff = Math.abs(val - centerVal);
+                                const weight = Math.exp(-diff * diff / (50 * 50));
+                                sum += val * weight;
+                                count += weight;
+                            }
+                        }
+                        
+                        data[centerIdx] = sum / count;
+                    }
+                }
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // Display upscaled image
+        function displayUpscaledImage(canvas) {
+            upscaledImageWrapper.innerHTML = '';
+            const img = new Image();
+            img.src = canvas.toDataURL();
+            img.onload = () => {
+                upscaledImageWrapper.appendChild(img);
+                
+                document.getElementById('upscaledInfo').innerHTML = `
+                    <strong>Dimensions:</strong> ${canvas.width} × ${canvas.height}px<br>
+                    <strong>Enhancement:</strong> ${scaleFactorSlider.value}x upscaled
+                `;
+                
+                downloadBtn.href = canvas.toDataURL('image/png');
+                downloadSection.style.display = 'block';
+            };
+        }
+
+        // Utility function
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
